@@ -1061,6 +1061,34 @@ fun PlayerInfo(
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text("Eventi di riproduzione (perché si ferma):", color = Color(0xFFB3B3B3), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 220.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFF0C0C10))
+                                .padding(10.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            Column {
+                                val events = com.music.spotui.di.PlaybackDiagnostics.lines().asReversed()
+                                if (events.isEmpty()) {
+                                    Text("Nessun evento registrato.", color = Color.Gray, fontSize = 11.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                                } else {
+                                    events.forEach { line ->
+                                        val textColor = when {
+                                            line.contains("⚠") || line.contains("✗") -> Color(0xFFE57373)
+                                            line.contains("⏸") || line.contains("🔇") || line.contains("⏹") || line.contains("✕") -> Color(0xFFFFB74D)
+                                            else -> Color(0xFFD1D1D6)
+                                        }
+                                        Text(line, color = textColor, fontSize = 11.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, lineHeight = 15.sp)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -1069,7 +1097,10 @@ fun PlayerInfo(
                     val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
                     TextButton(onClick = {
                         val logs = com.music.spotui.di.SongPlayer.resolutionLogs.toList()
-                        val text = logs.joinToString("\n").ifBlank { "Nessun log disponibile" }
+                        val events = com.music.spotui.di.PlaybackDiagnostics.lines()
+                        val text = (logs.joinToString("\n").ifBlank { "Nessun log disponibile" }) +
+                            "\n\n--- Eventi di riproduzione ---\n" +
+                            events.joinToString("\n").ifBlank { "Nessun evento" }
                         clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(text))
                         Toast.makeText(context, "Log copiati negli appunti", Toast.LENGTH_SHORT).show()
                     }) {

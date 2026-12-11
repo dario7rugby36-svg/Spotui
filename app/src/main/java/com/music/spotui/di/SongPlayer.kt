@@ -2285,6 +2285,7 @@ object SongPlayer {
     }
 
     fun pause() {
+        PlaybackDiagnostics.log("⏸ Pausa chiesta da ${PlaybackDiagnostics.caller()}")
         cancelCrossfade()
         playWhenResolved = false
         releaseWakeLock("spotui:pause")

@@ -32,6 +32,12 @@ private data class ReleaseNotes(val version: String, val items: List<String>)
 
 private val RELEASE_NOTES = listOf(
     ReleaseNotes(
+        "1.6.4",
+        listOf(
+            "🔍 Diagnosi: in \"Informazioni sullo stream\" ora vedi perché la musica si è fermata (pausa, cuffie, audio preso da un'altra app, risparmio batteria…)",
+        ),
+    ),
+    ReleaseNotes(
         "1.6.3",
         listOf(
             "📈 Classifiche ufficiali e aggiornate ogni giorno: Top 50 Italia e Global, Viral 50, Hot Hits Italia",

@@ -27,6 +27,7 @@ class MyApplication : Application(){
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.music.spotui.di.PlaybackDiagnostics.onAppStart(this)
         purgeOldStreamLinksOnce()
         // Surface Spotify REST/GQL logs to logcat for diagnosis.
         com.metrolist.spotify.Spotify.logger = { level, msg ->

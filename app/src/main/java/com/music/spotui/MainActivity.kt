@@ -103,10 +103,12 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // The floating "isola musicale" only shows while the app is in the background.
         com.music.spotui.ui.island.AppVisibility.inForeground.value = true
+        com.music.spotui.di.PlaybackDiagnostics.log("App aperta")
     }
 
     override fun onStop() {
         com.music.spotui.ui.island.AppVisibility.inForeground.value = false
+        com.music.spotui.di.PlaybackDiagnostics.log("App in background")
         super.onStop()
     }
 

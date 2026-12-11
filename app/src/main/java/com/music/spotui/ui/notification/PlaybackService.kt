@@ -222,6 +222,7 @@ class PlaybackService : MediaLibraryService() {
         SongPlayer.ensureCreated(this)
         val base = SongPlayer.exoPlayer ?: return
         base.addListener(playerListener)
+        base.addListener(com.music.spotui.di.PlaybackDiagnostics.listener)
 
         // Tapping the notification opens the app (back on the Now Playing screen).
         val activityIntent = Intent(this, MainActivity::class.java).apply {
@@ -244,10 +245,12 @@ class PlaybackService : MediaLibraryService() {
         SongPlayer.onPlayerCreated = { newPlayer ->
             if (!showingWeb) mediaSession?.player = wrap(newPlayer)
             newPlayer.addListener(playerListener)
+            newPlayer.addListener(com.music.spotui.di.PlaybackDiagnostics.listener)
         }
         SongPlayer.onPlayerSwapped = { newPlayer ->
             if (!showingWeb) mediaSession?.player = wrap(newPlayer)
             newPlayer.addListener(playerListener)
+            newPlayer.addListener(com.music.spotui.di.PlaybackDiagnostics.listener)
         }
 
         // Keep the notification's repeat icon in sync whenever the repeat mode
@@ -1023,16 +1026,20 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Stop playback + tear the service down when the app is swiped away.
+        com.music.spotui.di.PlaybackDiagnostics.log("✕ App chiusa dalle app recenti: musica fermata (comportamento previsto)")
         SongPlayer.pause()
         stopSelf()
     }
 
     override fun onDestroy() {
+        com.music.spotui.di.PlaybackDiagnostics.log("⏹ Servizio di riproduzione chiuso")
+        com.music.spotui.di.PlaybackDiagnostics.setPlaying(false)
         com.music.spotui.ui.island.MusicIsland.hide(this)
         com.music.spotui.ui.island.NowPlayingChip.update(this, false, "", "")
         serviceScope.cancel()
         runCatching { unregisterReceiver(mediaControlReceiver) }
         SongPlayer.exoPlayer?.removeListener(playerListener)
+        SongPlayer.exoPlayer?.removeListener(com.music.spotui.di.PlaybackDiagnostics.listener)
         SongPlayer.onPlayerSwapped = null
         SpotifyWebPlayer.onStateChanged = null
         webPlayer?.release()
