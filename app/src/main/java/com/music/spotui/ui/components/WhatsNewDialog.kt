@@ -32,6 +32,12 @@ private data class ReleaseNotes(val version: String, val items: List<String>)
 
 private val RELEASE_NOTES = listOf(
     ReleaseNotes(
+        "1.6.5",
+        listOf(
+            "📋 La coda resta: i brani aggiunti a mano non si perdono più quando fai partire un'altra playlist o un altro album",
+        ),
+    ),
+    ReleaseNotes(
         "1.6.4",
         listOf(
             "🔍 Diagnosi: in \"Informazioni sullo stream\" ora vedi perché la musica si è fermata (pausa, cuffie, audio preso da un'altra app, risparmio batteria…)",

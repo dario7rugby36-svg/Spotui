@@ -80,18 +80,46 @@ class CurrentSongState @Inject constructor() {
             while (insertAt < q.size && q[insertAt].id in userQueuedIds) insertAt++
         }
         q.addAll(insertAt, toAdd)
-        updateQueue(q)
+        setQueue(q)
         userQueuedIds += ids
         val idx = q.indexOfFirst { it.id == _songId.value }
         if (idx >= 0) _songIndex.value = idx
         return toAdd.size
     }
 
+    // Hand-queued songs not played yet when another playlist/album replaced the
+    // queue: they go right after the track that starts next (see updateSongState).
+    private var carriedOver: List<SongsModel> = emptyList()
+
+    /** The user removed a track from the queue: it is no longer "queued by hand". */
+    fun forgetQueued(songId: Int) {
+        userQueuedIds.remove(songId)
+        carriedOver = carriedOver.filterNot { it.id == songId }
+    }
+
+    /**
+     * Sets the list being played. When it replaces the queue with another
+     * playlist/album, the songs the user queued by hand and hasn't heard yet are
+     * kept, like Spotify's "Next in queue", instead of being dropped.
+     */
     fun updateQueue(songs: List<SongsModel>) {
+        val old = _queue.value
+        val cur = old.indexOfFirst { it.id == _songId.value }
+        if (cur >= 0) {
+            val newIds = songs.mapTo(HashSet()) { it.id }
+            val pending = old.drop(cur + 1).filter { it.id in userQueuedIds && it.id !in newIds }
+            if (pending.isNotEmpty()) carriedOver = (carriedOver + pending).distinctBy { it.id }
+        }
+        setQueue(songs)
+    }
+
+    /** Applies [songs] as the queue as-is (internal edits: queueing, moves, restores). */
+    private fun setQueue(songs: List<SongsModel>) {
         _queue.value = songs
-        // A new list (another playlist/album) drops the "queued by hand" marks of
-        // tracks that are no longer in it.
+        // Drop the "queued by hand" marks of tracks no longer in the list, except the
+        // ones carried over to the next playlist.
         val present = songs.mapTo(HashSet()) { it.id }
+        carriedOver.mapTo(present) { it.id }
         userQueuedIds.retainAll(present)
         // Seed the lossless resolver: map each track's play query → its Spotify id so
         // SongPlayer can resolve a FLAC stream from a play site that only has the query.
@@ -296,6 +324,22 @@ class CurrentSongState @Inject constructor() {
         val actualIndex = _queue.value.indexOfFirst { it.id == songId }
         _songIndex.value = if (actualIndex >= 0) actualIndex else songIndex
         _songId.value = songId
+        // A new playlist/album just started: put the carried-over hand-queued songs
+        // right after this track, in the order they were added.
+        if (carriedOver.isNotEmpty()) {
+            val carried = carriedOver.filter { it.id != songId }
+            carriedOver = emptyList()
+            if (carried.isNotEmpty()) {
+                val ids = carried.mapTo(HashSet()) { it.id }
+                val q = _queue.value.filterNot { it.id in ids }.toMutableList()
+                val at = q.indexOfFirst { it.id == songId }
+                q.addAll(if (at >= 0) at + 1 else 0, carried)
+                setQueue(q)
+                userQueuedIds += ids
+                val idx = q.indexOfFirst { it.id == songId }
+                if (idx >= 0) _songIndex.value = idx
+            }
+        }
         // Feed the system media notification (MediaSession) with the current track.
         SongPlayer.setNowPlayingMeta(title, singer, coverUri)
         // Persist the current track so a fresh launch can restore the session.

@@ -65,6 +65,7 @@ class PlayerViewModel @Inject constructor(private val currentSongState: CurrentS
 
     /** Remove a track from the queue entirely. */
     fun removeFromQueue(song: SongsModel) {
+        currentSongState.forgetQueued(song.id)
         val q = currentSongState.queue.value.toMutableList()
         q.removeAll { it.id == song.id }
         currentSongState.updateQueue(q)
