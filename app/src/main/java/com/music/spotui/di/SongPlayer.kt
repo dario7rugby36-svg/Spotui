@@ -2491,6 +2491,64 @@ object SongPlayer {
      *  current track approaches its end. */
     private var posSaveTick = 0
 
+    // ── Mid-track stall recovery ──
+    // A stream can stop delivering data halfway (often with the screen off): the
+    // player waits in BUFFERING with no error and the music just goes silent. After
+    // MID_STALL_MS of that, ask for a fresh link and resume from the same spot.
+    // Once per track, so a link that keeps failing can't loop.
+    private const val MID_STALL_MS = 12_000L
+    private var midStallSince = 0L
+    @Volatile private var midStallRecovering = false
+    private val midStallRetried = java.util.Collections.newSetFromMap(
+        java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    )
+
+    private suspend fun checkMidTrackStall(ctx: Context) {
+        val p = player ?: return
+        if (webPlaybackActive() || midStallRecovering) return
+        val (waiting, pos) = withContext(Dispatchers.Main) {
+            (p.playbackState == ExoPlayer.STATE_BUFFERING && p.playWhenReady && p.currentPosition >= 500L) to
+                p.currentPosition
+        }
+        if (!waiting) {
+            midStallSince = 0L
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (midStallSince == 0L) {
+            midStallSince = now
+            return
+        }
+        if (now - midStallSince < MID_STALL_MS) return
+        midStallSince = 0L
+        val song = (loadedQuery ?: currentRequest).takeIf { it.isNotBlank() } ?: return
+        val at = "%d:%02d".format(pos / 60000, (pos / 1000) % 60)
+        if (!midStallRetried.add(song)) {
+            PlaybackDiagnostics.log("⚠ Ancora senza dati a $at anche con un link nuovo")
+            return
+        }
+        midStallRecovering = true
+        scope.launch {
+            try {
+                PlaybackDiagnostics.log("⚠ Senza dati a $at da ${MID_STALL_MS / 1000}s: chiedo un link nuovo e riprendo da lì")
+                logResolution("⚠ No data at $at for ${MID_STALL_MS / 1000}s — fetching a fresh link and resuming from there.")
+                invalidateResolvedStream(song)
+                val fresh = resolveStreamUrl(song, ctx, forPlayback = true) ?: return@launch
+                withContext(Dispatchers.Main) {
+                    if ((loadedQuery ?: currentRequest) != song) return@withContext
+                    val active = player ?: return@withContext
+                    active.setMediaItem(buildMediaItem(fresh, streamMimeType(fresh), song), pos)
+                    active.prepare()
+                    active.playWhenReady = true
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "mid-track recovery failed: ${e.message}")
+            } finally {
+                midStallRecovering = false
+            }
+        }
+    }
+
     private fun startPositionWatch() {
         positionWatchJob?.cancel()
         positionWatchJob = scope.launch {
@@ -2507,6 +2565,7 @@ object SongPlayer {
                     }
                 }
                 if (isCrossfading) continue
+                checkMidTrackStall(ctx)
                 val crossfadeMs = com.music.spotui.data.preferences.getCrossfadeMs(ctx)
                 if (crossfadeMs <= 0) continue
                 val state = boundState ?: continue

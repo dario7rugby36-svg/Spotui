@@ -61,7 +61,7 @@ object PlaybackDiagnostics {
                     !it.methodName.equals("pause")
             }
             ?.let { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
-            ?: "sconosciuto"
+            ?: "comandi di sistema (notifica, cuffie, auto o tasto)"
 
     /** Player events worth knowing when music stops by itself. */
     val listener = object : Player.Listener {
@@ -98,6 +98,27 @@ object PlaybackDiagnostics {
                 Player.STATE_IDLE -> log("⏹ Player fermo (nessun brano caricato)")
                 Player.STATE_ENDED -> log("⏹ Coda terminata")
                 else -> Unit
+            }
+        }
+
+        private var waitingSince = 0L
+
+        // Waiting for data while it should play (and how long it took to resume):
+        // tells a network stall apart from a pause.
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (!events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)) return
+            when (player.playbackState) {
+                Player.STATE_BUFFERING -> if (player.playWhenReady && player.currentPosition >= 500L) {
+                    waitingSince = System.currentTimeMillis()
+                    val pos = player.currentPosition
+                    log("⏳ In attesa di dati a %d:%02d".format(pos / 60000, (pos / 1000) % 60))
+                }
+                Player.STATE_READY -> if (waitingSince > 0L) {
+                    val secs = (System.currentTimeMillis() - waitingSince) / 1000
+                    waitingSince = 0L
+                    log("▶ Dati arrivati, riparte dopo ${secs}s")
+                }
+                else -> waitingSince = 0L
             }
         }
 

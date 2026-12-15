@@ -32,6 +32,13 @@ private data class ReleaseNotes(val version: String, val items: List<String>)
 
 private val RELEASE_NOTES = listOf(
     ReleaseNotes(
+        "1.6.6",
+        listOf(
+            "🔁 Se un brano si blocca a metà (spesso a schermo spento), SplashBeat chiede un nuovo link e riprende dallo stesso punto",
+            "🔍 Il log degli eventi mostra anche quando il player resta in attesa di dati",
+        ),
+    ),
+    ReleaseNotes(
         "1.6.5",
         listOf(
             "📋 La coda resta: i brani aggiunti a mano non si perdono più quando fai partire un'altra playlist o un altro album",
