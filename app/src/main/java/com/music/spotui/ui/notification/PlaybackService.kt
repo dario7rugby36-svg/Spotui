@@ -352,6 +352,68 @@ class PlaybackService : MediaLibraryService() {
         } else {
             registerReceiver(mediaControlReceiver, musicFilter)
         }
+        // Diagnostics: what the player is doing once the screen goes off.
+        val screenFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(screenReceiver, screenFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(screenReceiver, screenFilter)
+        }
+    }
+
+    private var screenCheckJob: kotlinx.coroutines.Job? = null
+
+    /** Logs the player's state at screen off, 15 s and 1 min later, and at screen on. */
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val diag = com.music.spotui.di.PlaybackDiagnostics
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    if (SongPlayer.exoPlayer?.playWhenReady != true) return
+                    diag.log("📴 Schermo spento — ${playerSnapshot()}")
+                    screenCheckJob?.cancel()
+                    screenCheckJob = serviceScope.launch {
+                        kotlinx.coroutines.delay(15_000L)
+                        diag.log("📴 15 s dopo — ${playerSnapshot()}")
+                        kotlinx.coroutines.delay(45_000L)
+                        diag.log("📴 1 min dopo — ${playerSnapshot()}")
+                    }
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    val wasWatching = screenCheckJob != null
+                    screenCheckJob?.cancel()
+                    screenCheckJob = null
+                    if (wasWatching) diag.log("📱 Schermo acceso — ${playerSnapshot()}")
+                }
+            }
+        }
+    }
+
+    /** One-line picture of the player: playing or not, waiting for data, position, buffer, system audio. */
+    private fun playerSnapshot(): String {
+        val p = SongPlayer.exoPlayer ?: return "nessun player"
+        val what = when {
+            p.isPlaying -> "sta suonando"
+            p.playWhenReady -> "dovrebbe suonare ma non suona"
+            else -> "in pausa"
+        }
+        val state = when (p.playbackState) {
+            Player.STATE_READY -> "pronto"
+            Player.STATE_BUFFERING -> "in attesa di dati"
+            Player.STATE_ENDED -> "brano finito"
+            else -> "fermo"
+        }
+        val pos = p.currentPosition
+        val buffered = ((p.bufferedPosition - pos).coerceAtLeast(0L)) / 1000
+        val audioOut = runCatching {
+            (getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).isMusicActive
+        }.getOrNull()
+        val sys = when (audioOut) { true -> "sì"; false -> "NO"; null -> "?" }
+        return "$what, $state, a %d:%02d, buffer ${buffered}s, volume ${(p.volume * 100).toInt()}%%, audio di sistema attivo: $sys"
+            .format(pos / 60000, (pos / 1000) % 60)
     }
 
     /** Point the media session at whichever engine is currently producing audio. */
@@ -1038,6 +1100,8 @@ class PlaybackService : MediaLibraryService() {
         com.music.spotui.ui.island.NowPlayingChip.update(this, false, "", "")
         serviceScope.cancel()
         runCatching { unregisterReceiver(mediaControlReceiver) }
+        runCatching { unregisterReceiver(screenReceiver) }
+        screenCheckJob?.cancel()
         SongPlayer.exoPlayer?.removeListener(playerListener)
         SongPlayer.exoPlayer?.removeListener(com.music.spotui.di.PlaybackDiagnostics.listener)
         SongPlayer.onPlayerSwapped = null

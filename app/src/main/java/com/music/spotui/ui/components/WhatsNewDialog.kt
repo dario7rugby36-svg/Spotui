@@ -35,7 +35,7 @@ private val RELEASE_NOTES = listOf(
         "1.6.6",
         listOf(
             "🔁 Se un brano si blocca a metà (spesso a schermo spento), SplashBeat chiede un nuovo link e riprende dallo stesso punto",
-            "🔍 Il log degli eventi mostra anche quando il player resta in attesa di dati",
+            "🔍 Il log degli eventi mostra anche quando il player resta in attesa di dati e cosa fa a schermo spento",
         ),
     ),
     ReleaseNotes(
