@@ -1446,10 +1446,13 @@ object SongPlayer {
             connectTimeout = 15000
             readTimeout = 30000
             instanceFollowRedirects = true
+            // A YouTube link is downloaded as the client it was issued to (as playback
+            // does): a mismatched agent can get the download refused or cut off.
             setRequestProperty(
                 "User-Agent",
-                "Mozilla/5.0 (Linux; Android 14; Pixel) AppleWebKit/537.36 " +
-                    "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+                youtubeUserAgentFor(url)
+                    ?: ("Mozilla/5.0 (Linux; Android 14; Pixel) AppleWebKit/537.36 " +
+                        "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"),
             )
         }
 
