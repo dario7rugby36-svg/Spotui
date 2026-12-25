@@ -1616,7 +1616,20 @@ object SongPlayer {
         // Resolve a fresh network stream URL (bypass any local-file short-circuit),
         // walking the ranked video candidates like playback does.
         val playback = resolveYtPlayback(query, dlQuality.audioQuality, appContext) ?: run {
-            lastDownloadError = "Impossibile trovare uno stream"
+            val ytReason = lastYtFailureReason
+            // YouTube refused (often its anti-bot check): try the other audio
+            // providers before giving up, even when lossless wasn't requested.
+            if (!(dlQuality.lossless || losslessDownloading)) {
+                val altOk = kotlinx.coroutines.withTimeoutOrNull(45_000) {
+                    runCatching { downloadLosslessTrackToFile(song, appContext) }.getOrDefault(false)
+                } ?: false
+                if (altOk) return true
+            }
+            lastDownloadError = when {
+                YTPlayerUtils.isBotDetectionError(ytReason?.let { Exception(it) }) -> YTPlayerUtils.BOT_DETECTION_MESSAGE
+                ytReason != null -> "Impossibile trovare uno stream ($ytReason)"
+                else -> "Impossibile trovare uno stream"
+            }
             return false
         }
 

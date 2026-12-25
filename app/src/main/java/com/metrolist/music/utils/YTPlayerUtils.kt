@@ -103,6 +103,35 @@ object YTPlayerUtils {
         audioQuality: AudioQuality,
         connectivityManager: ConnectivityManager,
         skipValidation: Boolean = false,
+    ): Result<PlaybackData> {
+        val first = playerResponseForPlaybackOnce(videoId, playlistId, audioQuality, connectivityManager, skipValidation)
+        if (first.isSuccess || !isBotDetectionError(first.exceptionOrNull())) return first
+        // YouTube flagged this anonymous session as a bot ("Sign in to confirm you're
+        // not a bot"). The flag is tied to the visitorData session, so get a fresh one
+        // and try once more before giving up.
+        Timber.tag(TAG).w("Bot detection on every client — refreshing visitorData and retrying once")
+        YouTube.visitorData().getOrNull()?.let { YouTube.visitorData = it }
+        val second = playerResponseForPlaybackOnce(videoId, playlistId, audioQuality, connectivityManager, skipValidation)
+        if (second.isSuccess || !isBotDetectionError(second.exceptionOrNull())) return second
+        return Result.failure(Exception(BOT_DETECTION_MESSAGE, second.exceptionOrNull()))
+    }
+
+    const val BOT_DETECTION_MESSAGE =
+        "YouTube ha bloccato temporaneamente la richiesta (controllo anti-robot). Riprova tra qualche minuto o cambia rete (Wi-Fi ↔ dati, VPN spenta)."
+
+    fun isBotDetectionError(e: Throwable?): Boolean {
+        val msg = e?.message ?: return false
+        return msg.contains("bot", ignoreCase = true) ||
+            msg.contains("confirm you", ignoreCase = true) ||
+            msg.contains("to confirm", ignoreCase = true)
+    }
+
+    private suspend fun playerResponseForPlaybackOnce(
+        videoId: String,
+        playlistId: String?,
+        audioQuality: AudioQuality,
+        connectivityManager: ConnectivityManager,
+        skipValidation: Boolean,
     ): Result<PlaybackData> = runCatching {
         Timber.tag(TAG).d("=== PLAYER RESPONSE FOR PLAYBACK ===")
         Timber.tag(TAG).d("videoId: $videoId")

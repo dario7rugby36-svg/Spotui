@@ -32,6 +32,14 @@ private data class ReleaseNotes(val version: String, val items: List<String>)
 
 private val RELEASE_NOTES = listOf(
     ReleaseNotes(
+        "1.6.8",
+        listOf(
+            "🤖 Se YouTube chiede di confermare che non sei un robot, SplashBeat apre una nuova sessione e riprova da solo",
+            "⬇️ Se YouTube blocca un download, si provano gli altri fornitori audio prima di arrendersi",
+            "💬 Messaggio d'errore più chiaro quando YouTube blocca la rete",
+        ),
+    ),
+    ReleaseNotes(
         "1.6.7",
         listOf(
             "⬇️ Download da YouTube sistemati: i brani si scaricano di nuovo",
